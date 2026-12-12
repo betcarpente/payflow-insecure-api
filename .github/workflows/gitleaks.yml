@@ -38,11 +38,28 @@ jobs:
       - name: Show a list of commits with detected secrets
         if: always()
         run: |
-          if [ -f gitleaks-report.sarif ]; then
-            jq '.runs[].results[].locations[].physicalLocation.artifactLocation.uri' gitleaks-report.sarif
-          else
-            echo "No secrets detected."
+          if [ ! -f gitleaks-report.sarif ]; then
+            echo "No Gitleaks report generated."
+            exit 0
           fi
+
+          result_count="$(jq '[.runs[]?.results[]?] | length' gitleaks-report.sarif)"
+          if [ "$result_count" -eq 0 ]; then
+            echo "No secrets detected."
+            exit 0
+          fi
+
+          printf 'COMMIT\tFILE\tLINE\tTYPE\n'
+          jq -r '
+            .runs[]?.results[]? |
+            [
+              .partialFingerprints.commitSha,
+              (.locations[0].physicalLocation.artifactLocation.uri // "unknown"),
+              (.locations[0].physicalLocation.region.startLine // "unknown"),
+              (.ruleId // "unknown")
+            ] |
+            @tsv
+          ' gitleaks-report.sarif
 
       - name: Upload redacted Gitleaks report
         if: always()
