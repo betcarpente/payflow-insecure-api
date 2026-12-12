@@ -36,6 +36,7 @@ jobs:
             --exit-code=1
       
       - name: Show a list of commits with detected secrets
+        if: always()
         run: |
           if [ -f gitleaks-report.sarif ]; then
             jq '.runs[].results[].locations[].physicalLocation.artifactLocation.uri' gitleaks-report.sarif
