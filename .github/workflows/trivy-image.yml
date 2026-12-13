@@ -41,7 +41,6 @@ jobs:
         if: always()
         with:
           sarif_file: "trivy-image-results.sarif"
-          category: trivy-image
  
       - name: Upload Trivy Image Report Artifact
         uses: actions/upload-artifact@v4
