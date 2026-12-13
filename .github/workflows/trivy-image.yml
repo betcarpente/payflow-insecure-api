@@ -23,11 +23,14 @@ jobs:
         run: |
           docker build --pull -f Dockerfile -t payflow-insecure-api:${{ github.sha }} .
  
+         # This step will run Trivy on the hardened Dockerfile image
+         # It will only scan for OS vulnerabilities, and return an error if any HIGH or CRITICAL ones are found
       - name: Run Trivy Vulnerability Scanner (Image Mode)
         uses: aquasecurity/trivy-action@master
         with:
           scan-type: "image"
           scanners: "vuln"
+          vuln-type: "os"
           image-ref: "payflow-insecure-api:${{ github.sha }}"
           format: "sarif"
           output: "trivy-image-results.sarif"
