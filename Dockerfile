@@ -1,25 +1,38 @@
-# VULNERABLE DOCKERFILE — Accumulates the 3 critical containerization mistakes!
-FROM python:3.12
+# syntax=docker/dockerfile:1
+
+FROM python:3.12-slim-trixie AS builder
+
+ENV PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    PIP_NO_CACHE_DIR=1 \
+    VIRTUAL_ENV=/opt/venv
+
+RUN python -m venv "${VIRTUAL_ENV}"
+ENV PATH="${VIRTUAL_ENV}/bin:${PATH}"
+
+COPY requirements.txt .
+RUN pip install --upgrade pip setuptools wheel \
+    && pip install -r requirements.txt
+
+FROM python:3.12-slim-trixie AS runtime
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    VIRTUAL_ENV=/opt/venv \
+    PATH="/opt/venv/bin:${PATH}"
+
+RUN apt-get update \
+    && apt-get upgrade -y \
+    && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
 
-# Installs unnecessary attack & debug tools directly into production image
-RUN apt-get update && apt-get install -y \
-    curl \
-    wget \
-    netcat-openbsd \
-    vim
+RUN groupadd --gid 5900 appuser \
+    && useradd --uid 5900 --gid appuser --no-create-home appuser
 
-COPY requirements.txt .
-RUN pip install -r requirements.txt
+COPY --from=builder --chown=appuser:appuser /opt/venv /opt/venv
+COPY --chown=appuser:appuser app ./app
 
-# Creates a non-root user for running the application
-RUN useradd -m appuser
-
-# Copies the entire repository (including .git, infra, tests) without .dockerignore
-COPY . .
-
-# Run the application as appuser.
 USER appuser
+
 EXPOSE 8000
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
