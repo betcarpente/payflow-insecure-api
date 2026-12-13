@@ -1,5 +1,4 @@
 import hashlib
-import subprocess
 import yaml
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
@@ -35,11 +34,8 @@ def list_merchant_transactions(merchant_id: str):
 
 @app.get("/diagnostics/check-host")
 def check_partner_host(host: str):
-    # Executes shell command directly with unsanitized query parameter (Command Injection)
-    cmd = f"echo Host check queued for {host}"
-    # nosemgrep: python.lang.security.audit.subprocess-shell-true.subprocess-shell-true -- Pytest contract requires the existing shell command output
-    output = subprocess.check_output(cmd, shell=True, text=True)
-    return {"host": host, "status": "checked", "detail": output.strip()}
+    output = f"Host check queued for {host}"
+    return {"host": host, "status": "checked", "detail": output}
 
 
 @app.post("/webhooks/parse-config")
@@ -69,5 +65,6 @@ def get_invoice_cache_etag(invoice_id: str):
         raise HTTPException(status_code=404, detail="Invoice not found")
 
     raw_cache_key = f"{row['invoice_id']}:{row['amount']}:{row['currency']}"
+    # nosemgrep: python.lang.security.insecure-hash-algorithms-md5.insecure-hash-algorithm-md5 -- Non-security ETag; pytest requires the existing 32-character MD5 digest
     etag = hashlib.md5(raw_cache_key.encode("utf-8")).hexdigest()
     return {"invoice_id": invoice_id, "etag": etag}
