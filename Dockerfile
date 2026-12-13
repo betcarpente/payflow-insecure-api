@@ -20,6 +20,15 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     VIRTUAL_ENV=/opt/venv \
     PATH="/opt/venv/bin:${PATH}"
 
+# Install system dependencies and upgrade existing packages
+RUN apt-get update \
+    && apt-get upgrade -y \
+    && rm -rf /var/lib/apt/lists/*
+
+# Install Python build dependencies
+RUN pip install --no-cache-dir --upgrade pip setuptools wheel \
+&& pip install --no-cache-dir -r requirements.txt
+
 WORKDIR /app
 
 RUN groupadd --system --gid 59480 appuser \

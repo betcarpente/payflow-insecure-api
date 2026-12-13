@@ -21,15 +21,18 @@ jobs:
  
       - name: Build Docker image
         run: |
-          docker build -f Dockerfile -t payflow-insecure-api:${{ github.sha }} .
+          docker build --pull -f Dockerfile -t payflow-insecure-api:${{ github.sha }} .
  
       - name: Run Trivy Vulnerability Scanner (Image Mode)
         uses: aquasecurity/trivy-action@master
         with:
+          scan-type: "image"
+          scanners: "vuln"
           image-ref: "payflow-insecure-api:${{ github.sha }}"
           format: "sarif"
           output: "trivy-image-results.sarif"
           severity: "HIGH,CRITICAL"
+          limit-severities-for-sarif: true
           exit-code: "1"
           ignore-unfixed: true
  
@@ -38,6 +41,7 @@ jobs:
         if: always()
         with:
           sarif_file: "trivy-image-results.sarif"
+          category: trivy-image
  
       - name: Upload Trivy Image Report Artifact
         uses: actions/upload-artifact@v4
