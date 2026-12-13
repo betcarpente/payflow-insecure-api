@@ -20,15 +20,14 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     VIRTUAL_ENV=/opt/venv \
     PATH="/opt/venv/bin:${PATH}"
 
-# Install system dependencies and upgrade existing packages
 RUN apt-get update \
     && apt-get upgrade -y \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
 
-RUN groupadd --system --gid 5900 appuser \
-    && useradd --system --uid 5900 --gid appuser --no-create-home appuser
+RUN groupadd --gid 5900 appuser \
+    && useradd --uid 5900 --gid appuser --no-create-home appuser
 
 COPY --from=builder --chown=appuser:appuser /opt/venv /opt/venv
 COPY --chown=appuser:appuser app ./app
