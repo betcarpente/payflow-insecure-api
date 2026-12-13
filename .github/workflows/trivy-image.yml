@@ -1,0 +1,54 @@
+name: Trivy Container Image Scan
+ 
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+ 
+permissions:
+  contents: read
+  security-events: write
+ 
+jobs:
+  docker-build-and-scan:
+    name: Build & Scan Docker Image (Trivy)
+    runs-on: ubuntu-latest
+ 
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+ 
+      - name: Build Docker image
+        run: |
+          docker build --pull -f Dockerfile -t payflow-insecure-api:${{ github.sha }} .
+ 
+         # This step will run Trivy on the hardened Dockerfile image
+         # It will only scan for OS vulnerabilities, and return an error if any HIGH or CRITICAL ones are found
+      - name: Run Trivy Vulnerability Scanner (Image Mode)
+        uses: aquasecurity/trivy-action@master
+        with:
+          scan-type: "image"
+          scanners: "vuln"
+          vuln-type: "os"
+          image-ref: "payflow-insecure-api:${{ github.sha }}"
+          format: "sarif"
+          output: "trivy-image-results.sarif"
+          severity: "HIGH,CRITICAL"
+          limit-severities-for-sarif: true
+          exit-code: "1"
+          ignore-unfixed: true
+ 
+      - name: Upload Trivy Image SARIF report to GitHub Security
+        uses: github/codeql-action/upload-sarif@v3
+        if: always()
+        with:
+          sarif_file: "trivy-image-results.sarif"
+ 
+      - name: Upload Trivy Image Report Artifact
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: trivy-image-results.sarif
+          path: trivy-image-results.sarif
+          retention-days: 14
