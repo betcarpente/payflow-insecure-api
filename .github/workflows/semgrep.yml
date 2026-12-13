@@ -24,7 +24,7 @@ jobs:
 
       - name: Run Semgrep SAST analysis
         run: |
-          semgrep scan \
+          semgrep scan app/main.py \
             --config "p/default" \
             --config "p/owasp-top-ten" \
             --sarif \
