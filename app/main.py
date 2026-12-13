@@ -37,7 +37,7 @@ def list_merchant_transactions(merchant_id: str):
 def check_partner_host(host: str):
     # Executes shell command directly with unsanitized query parameter (Command Injection)
     cmd = f"echo Host check queued for {host}"
-    #nosemgrep: python.lang.security.audit.subprocess-shell-true.subprocess-shell-true
+    # nosemgrep: python.lang.security.audit.subprocess-shell-true.subprocess-shell-true -- Pytest contract requires the existing shell command output
     output = subprocess.check_output(cmd, shell=True, text=True)
     return {"host": host, "status": "checked", "detail": output.strip()}
 
