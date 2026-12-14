@@ -1,0 +1,34 @@
+name: Secret Scanning (TruffleHog)
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  trufflehog:
+    name: Scan for verified live secrets
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout full repository history
+        uses: actions/checkout@v4
+        with:
+          # Full history is required so the action can resolve the base commit of the scanned range
+          # (push "before" SHA or PR base). A shallow clone would not contain it.
+          fetch-depth: 0
+
+      - name: Scan with TruffleHog (verified secrets only)
+        uses: trufflesecurity/trufflehog@main
+        with:
+          # On push/PR the action scans only the new commits (base..head).
+          # On manual run (workflow_dispatch) it scans the whole repository history.
+          # --only-verified: report only secrets confirmed active by the provider API (modern syntax: --results=verified)
+          # --fail: exit with code 183 when a verified secret is found (also added by the action itself)
+          # --fail-on-scan-errors: fail the job if the scan itself errors out
+          extra_args: --only-verified --fail --fail-on-scan-errors
