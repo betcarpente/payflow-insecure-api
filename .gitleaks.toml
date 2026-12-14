@@ -33,7 +33,9 @@ regex = '''(?i)\bsk-ant-(?:api\d{2}-)?[A-Za-z0-9_-]{20,}\b'''
 keywords = ["sk-ant-"]
 
 [allowlist]
-description = "Allow the documented fake Stripe key in the API tests only"
-paths = ['''(^|/)tests/test_api\.py$''']
-regexes = ['''\bsk_test_12345678901234567890\b''']
+description = "Fake sk_test_ key used by the pytest fixtures in tests/test_api.py, no real value"
+condition = "AND"
+paths = ['''(^|/)tests/test_api.py$''']
+regexTarget = "match"
+regexes = ['''sk_test_51PayFlowUnitTestMockKey0+''']
 
