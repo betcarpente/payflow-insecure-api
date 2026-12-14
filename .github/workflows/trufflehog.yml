@@ -29,6 +29,7 @@ jobs:
           # On push/PR the action scans only the new commits (base..head).
           # On manual run (workflow_dispatch) it scans the whole repository history.
           # --only-verified: report only secrets confirmed active by the provider API (modern syntax: --results=verified)
-          # --fail: exit with code 183 when a verified secret is found (also added by the action itself)
+          # --fail is NOT passed here: the action already adds it (exit code 183 on verified secrets),
+          # and TruffleHog rejects a repeated flag ("flag 'fail' cannot be repeated").
           # --fail-on-scan-errors: fail the job if the scan itself errors out
-          extra_args: --only-verified --fail --fail-on-scan-errors
+          extra_args: --only-verified --fail-on-scan-errors
