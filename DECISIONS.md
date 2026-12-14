@@ -16,21 +16,26 @@
 * **Endpoint & Semgrep Rule ID:** *(e.g. `GET /invoices/{invoice_id}/etag` — exact rule ID)*
 * **Source → Sink Analysis & Business Rationale:** *(explain why MD5 is non-cryptographic here, why the ETag contract must be preserved, and how `# nosemgrep` was documented)*
 
+Utilisation de #nosemgrep sur main.py (ligne 68-69) sur une vulnérabilité lié au type de hash (MD5), considéré comme vulnérable. Cependant, les tests veulent un hash au format MD5. Ce n'est pas un hash sensible, la donnée est le contenu de la variable raw_cache_key contenant l'invoice id, le nombre et la currency.
+
 ---
 
 ## 3. SCA — Direct vs. Transitive Dependencies & Reachability
-* **Concrete example from this repository:** *(e.g. `fastapi` → `starlette`, `requests` → `urllib3`)*
-* **Reachability assessment methodology:** *(how to verify whether a vulnerable function is actually reachable at runtime)*
+* **Exemple entre dépendance directe et transitive :** pytest est une dépendance directe déclarée dans requirements.txt. 
+Elle contient plusieurs dépendances, dont colorama. C'est pas une dépence appelée par le fichier requirements.txt, mais ajouté comme dépendance : `pytest → colorama`
+* **Reachability** : une vulnérabilité sur le paquet, ici "colorama", ne permet pas de dire qu'elle est exploitable. Il faut vérifier plusieurs éléments comme la présence du paquet ou son utilisation réelle dans le code, (import, commande etc...)
+
+* **Conclusion de triage :** une vulnérabilité prouvée "unreachable" reçoit un coefficient d'exploitabilité égal à 0 et un priorité minimale : P4.
 
 ---
 
 ## 4. Container Hardening — Before vs. After
 | Metric | Initial `Dockerfile` (Vulnerable) | Hardened `Dockerfile` (Multi-Stage / Non-Root) |
 | :--- | :---: | :---: |
-| **Image Size (MB)** | *(fill in)* | *(fill in)* |
-| **Runtime User (`UID`)** | `root (0)` | *(fill in)* |
-| **Shell / `curl` / `nc` Present** | Yes | *(fill in)* |
-| **Trivy `HIGH` / `CRITICAL` CVEs** | *(fill in)* | *(fill in)* |
+| **Image Size (MB)** | *~1.5 GB* | *~ 250MB* |
+| **Runtime User (`UID`)** | `root (0)` | *appuser (5900)* |
+| **Shell / `curl` / `nc` Present** | Yes | *No* |
+| **Trivy `HIGH` / `CRITICAL` CVEs** | *12* | *0* |
 
 ---
 
