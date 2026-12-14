@@ -1,6 +1,11 @@
+# Gitleaks configuration for payflow-insecure-api
+# Extends the default ruleset with project-specific rules and a strictly scoped allowlist.
+
+# Keep all built-in Gitleaks rules enabled
 [extend]
 useDefault = true
 
+# Detects sensitive variables assigned in .env files (e.g. the .env buried in the Git history)
 [[rules]]
 id = "sensitive-env-file"
 description = "Sensitive variable assigned in an environment file"
@@ -8,34 +13,48 @@ path = '''(^|/)\.env(?:\.[^/]+)?$'''
 regex = '''(?im)^\s*[A-Z0-9_]*(?:SECRET|TOKEN|PASSWORD|PASS|PRIVATE_KEY|CLIENT_SECRET|API_KEY)[A-Z0-9_]*\s*=\s*["']?[^\s"'#]{8,}'''
 keywords = ["SECRET", "TOKEN", "PASSWORD", "PASS", "PRIVATE_KEY", "CLIENT_SECRET", "API_KEY"]
 
+# Detects Stripe secret and restricted keys, both live and test mode
 [[rules]]
 id = "stripe-secret-key"
 description = "Stripe secret or restricted key"
 regex = '''(?i)\b(?:sk|rk)_(?:live|test)_[A-Za-z0-9]{16,}\b'''
 keywords = ["sk_live_", "sk_test_", "rk_live_", "rk_test_"]
 
+# Detects AWS access key IDs (AKIA, ASIA, etc. prefixes)
 [[rules]]
 id = "aws-access-key-id"
 description = "AWS access key ID"
 regex = '''\b(?:A3T[A-Z0-9]|AKIA|AGPA|AIDA|AROA|AIPA|ANPA|ANVA|ASIA)[A-Z0-9]{16}\b'''
 keywords = ["AKIA", "ASIA", "AIDA", "AROA", "AIPA", "ANPA", "ANVA", "AGPA", "A3T"]
 
+# Detects AWS secret access keys assigned to a variable
 [[rules]]
 id = "aws-secret-access-key"
 description = "AWS secret access key"
 regex = '''(?i)\b(?:aws_secret_access_key|aws_secret_key)\s*[:=]\s*["']?[A-Za-z0-9/+=]{40}["']?'''
 keywords = ["aws_secret_access_key", "aws_secret_key"]
 
+# Detects Anthropic API keys (sk-ant-api03-...)
 [[rules]]
 id = "anthropic-api-key"
 description = "Anthropic API key"
 regex = '''(?i)\bsk-ant-(?:api\d{2}-)?[A-Za-z0-9_-]{20,}\b'''
 keywords = ["sk-ant-"]
 
+# Detects Discord webhook URLs (anyone holding the URL can post in the channel)
+[[rules]]
+id = "discord-webhook-url"
+description = "Discord webhook URL"
+regex = '''https://(?:ptb\.|canary\.)?discord(?:app)?\.com/api/webhooks/\d+/[A-Za-z0-9_-]{60,}'''
+keywords = ["discord.com/api/webhooks", "discordapp.com/api/webhooks"]
+
+# Strictly scoped exception for the fake Stripe test key used by the pytest suite.
+# condition = "AND": a finding is ignored only if BOTH the file path AND the secret value match.
+# Any other secret in tests/test_api.py, or this key anywhere else, is still reported.
 [allowlist]
 description = "Fake sk_test_ key used by the pytest fixtures in tests/test_api.py, no real value"
 condition = "AND"
-paths = ['''(^|/)tests/test_api.py$''']
+paths = ['''(^|/)tests/test_api\.py$''']
+# Apply the regex to the matched secret itself, not to the whole line
 regexTarget = "match"
 regexes = ['''sk_test_51PayFlowUnitTestMockKey0+''']
-
