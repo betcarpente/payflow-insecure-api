@@ -5,6 +5,10 @@ metadata:
   namespace: production
   labels:
     app: payflow-insecure-api
+  annotations:
+    # Justified exception: the immutable sha256 digest is injected by the CD pipeline at deploy time.
+    # The source manifest keeps a fixed, versioned tag (never "latest", see CKV_K8S_14).
+    checkov.io/skip1: CKV_K8S_43=Image digest is pinned by the CD pipeline at deploy time, source manifest uses an immutable version tag
 spec:
   replicas: 2
   selector:
@@ -15,13 +19,99 @@ spec:
       labels:
         app: payflow-insecure-api
     spec:
+      # CKV_K8S_38: the API never calls the Kubernetes API, so no service account token in the pod
+      automountServiceAccountToken: false
+      # CKV_K8S_29 / CKV_K8S_31: pod-level security context with the default seccomp profile
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: payflow-insecure-api
-          image: ghcr.io/payflow/payflow-insecure-api:latest
+          # CKV_K8S_14: fixed version tag instead of "latest"
+          image: ghcr.io/payflow/payflow-insecure-api:1.0.0
+          imagePullPolicy: Always
           ports:
             - containerPort: 8000
           securityContext:
-            privileged: true
-            runAsUser: 0
-            allowPrivilegeEscalation: true
-            readOnlyRootFilesystem: false
+            privileged: false                # CKV_K8S_16
+            runAsNonRoot: true               # CKV_K8S_23
+            runAsUser: 10001                 # CKV_K8S_40: high UID, no clash with host users
+            allowPrivilegeEscalation: false  # CKV_K8S_20
+            readOnlyRootFilesystem: true     # CKV_K8S_22
+            capabilities:
+              drop:
+                - ALL                        # CKV_K8S_28 (NET_RAW) / CKV_K8S_37
+          # CKV_K8S_10 to 13: requests and limits prevent one pod from starving the node
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+            limits:
+              cpu: "500m"
+              memory: "256Mi"
+          # CKV_K8S_8 / CKV_K8S_9: the app exposes GET /health
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 10
+            periodSeconds: 15
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          # Writable /tmp only, since the root filesystem is read-only
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}
+---
+# CKV2_K8S_6: default-deny network policy for the API pods, only the required flows are allowed
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: payflow-insecure-api
+  namespace: production
+spec:
+  podSelector:
+    matchLabels:
+      app: payflow-insecure-api
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    # HTTP traffic only from the ingress controller, on the API port
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: ingress-nginx
+      ports:
+        - protocol: TCP
+          port: 8000
+  egress:
+    # DNS resolution
+    - to:
+        - namespaceSelector: {}
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+    # PostgreSQL on the private network only
+    - to:
+        - ipBlock:
+            cidr: 10.0.0.0/8
+      ports:
+        - protocol: TCP
+          port: 5432
