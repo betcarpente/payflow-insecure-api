@@ -1,0 +1,40 @@
+name: IaC Security Scan (Checkov)
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  security-events: write # required to upload the SARIF report to the GitHub Security tab
+
+jobs:
+  checkov:
+    name: Checkov IaC Quality Gate (Terraform + Kubernetes)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Run Checkov on infra/
+        uses: bridgecrewio/checkov-action@v12
+        with:
+          directory: infra
+          framework: terraform,kubernetes
+          # cli: readable logs in the job, sarif: machine-readable report for GitHub Security
+          output_format: cli,sarif
+          output_file_path: console,checkov-results.sarif
+          # soft_fail false: any failed check makes the job (and the PR) fail
+          soft_fail: false
+
+      - name: Upload Checkov SARIF report to GitHub Security
+        # always(): publish the report even when the scan failed, that is when it matters most
+        if: always()
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: checkov-results.sarif
+          category: checkov
