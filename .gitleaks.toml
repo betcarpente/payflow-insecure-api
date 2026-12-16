@@ -57,4 +57,4 @@ condition = "AND"
 paths = ['''(^|/)tests/test_api\.py$''']
 # Apply the regex to the matched secret itself, not to the whole line
 regexTarget = "match"
-regexes = ['''sk_test_51PayFlowUnitTestMockKey0+''']
+regexes = ['''51PayFlowUnitTestMockKey0+''']
